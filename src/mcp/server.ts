@@ -5,14 +5,14 @@ import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/
 import { z } from 'zod';
 import type { PayOnceApi } from '../types.js';
 
-const hex = z.string().refine((s): s is `0x${string}` => /^0x[0-9a-fA-F]+$/.test(s), 'Expected 0x-prefixed hex');
+const hex = z.string().refine((s): s is `0x${string}` => /^0x[0-9a-fA-F]+$/.test(s), 'Expected 0x-prefixed hex').describe('0x-prefixed hex');
 const terms = z.object({
   sellerAgentId: z.string(),
   payTo: hex,
-  amountUsd: z.string(),
+  amountUsd: z.string().describe('Decimal US dollars as a string without a currency sign, for example "0.50"'),
   item: z.string(),
   itemVersionHash: hex,
-  expiresAt: z.string(),
+  expiresAt: z.string().describe('ISO 8601 date and time, for example 2026-10-01T00:10:00.000Z'),
   whatYouLearn: z.string()
 });
 
@@ -23,8 +23,8 @@ function result(value: unknown) {
 export function createMcpServer(api: PayOnceApi) {
   const server = new McpServer({ name: 'once-payments', version: '0.1.0' });
   server.registerTool('pay_once', {
-    description: 'Pay for an order using PayIntent. Human approval is required before the payment is sent.',
-    inputSchema: { buyerAgentId: z.string(), terms, intentNonce: z.string() }
+    description: 'Pay for an order using PayIntent. Human approval is required before the payment is sent. Copy terms unchanged from the seller quote. Returns requestId for get_payment.',
+    inputSchema: { buyerAgentId: z.string(), terms, intentNonce: z.string().describe('Unique per order. Reuse the same value when you retry the same order.') }
   }, async intent => result(await api.payOnce(intent)));
   server.registerTool('get_payment', {
     description: 'Look up a payment by requestId. Returns null if unknown.',
